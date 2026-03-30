@@ -1,0 +1,350 @@
+<!-- 
+PROJETO: Pokédex com consumo da PokeAPI
+
+FUNCIONAMENTO:
+- Permite pesquisar um Pokémon por nome ou ID
+- Busca dados em uma API externa (PokeAPI)
+- Mostra imagem, nome, número e tipos do Pokémon
+- Permite navegar para o próximo ou anterior pelo ID
+- Também permite pesquisar pressionando Enter
+
+ESTADO:
+- pokemonAtual (number)
+  → guarda o ID do Pokémon exibido no momento
+  → usado pelos botões "Anterior" e "Próximo"
+
+FONTE DE DADOS:
+- API externa:
+  https://pokeapi.co/api/v2/pokemon/{nomeOuId}
+
+FLUXO:
+
+1. Ao pesquisar:
+   - pega o valor digitado no input
+   - chama listarPokemons(nomeOuId)
+
+2. Durante a busca:
+   - mostra "carregando..." no input
+   - faz requisição com fetch()
+   - espera resposta com await
+
+3. Se a resposta existir:
+   - converte JSON em objeto JavaScript
+   - extrai:
+       → nome
+       → id
+       → imagem oficial
+       → tipos
+   - atualiza interface
+   - salva ID em pokemonAtual
+   - limpa o input
+
+4. Se não encontrar:
+   - mostra mensagem no input
+   - limpa imagem e textos
+   - reseta numeração
+
+5. Ao clicar em "Próximo":
+   - incrementa pokemonAtual
+   - busca próximo Pokémon
+
+6. Ao clicar em "Anterior":
+   - decrementa pokemonAtual
+   - busca Pokémon anterior
+
+7. Ao pressionar Enter:
+   - executa pesquisa
+
+FUNÇÕES PRINCIPAIS:
+
+- pesquisar()
+  → pega valor do input e inicia busca
+
+- listarPokemons(nomeId)
+  → faz fetch na API
+  → trata erro
+  → organiza dados
+  → atualiza DOM
+
+CONCEITOS IMPORTANTES:
+
+- async / await
+  → espera resposta da API sem travar a interface
+
+- fetch()
+  → faz requisição HTTP
+
+- resposta.json()
+  → converte JSON da API em objeto JS
+
+- map()
+  → extrai lista de tipos do Pokémon
+
+- padStart()
+  → formata ID com dois dígitos
+
+INTERFACE:
+- input para nome ou ID
+- botão de pesquisa
+- botões anterior/próximo
+- área de resposta com:
+   → imagem
+   → nome
+   → ID
+   → tipos
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <style>
+        *{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body{
+            height: 100vh;
+        }
+
+        body{
+            background-color: rgb(244, 76, 76);
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .busca{
+            display: flex;
+            width: 30%;
+            height: 7%;
+        }
+
+        #buscarPeloNome{
+            width: 80%;
+            height: 100%;
+            background-color: rgb(248, 187, 187);
+            border: 3px solid black;
+            text-align: start;
+            padding-left: 25px;
+            font-size: 19px;
+            font-weight: bold;
+            outline: none;
+        }
+
+        #buscarPeloNome::placeholder{
+            color: #323232a0;
+        }
+
+        .confirmar{
+            width: 20%;
+            height: 100%;
+            background-color: rgb(78, 78, 78);
+            text-align: center;
+            font-size: 20px;
+            font-weight: 1000;
+            color: rgb(255, 255, 255);
+           
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 3px solid black;
+            border-left: none;
+            cursor: pointer;
+        }
+
+        .confirmar:hover{
+            background-color: rgb(52, 51, 51);
+        }
+
+        .conteinerBtns{
+            display: flex;
+            gap: 15px;
+        }
+
+        .conteinerBtns button{
+            padding: 10px 15px;
+            border-radius: 15px;
+            background-color: rgb(78, 78, 78);
+            border: 3px solid black;
+            font-size: 17px;
+            color: rgb(235, 236, 236);
+            cursor: pointer;
+        }
+
+        button:hover{
+            background-color: rgb(52, 51, 51);
+        }
+
+        .conteinerBtns div{
+            display: flex;
+            align-items: center;
+            font-size: 20px;
+        }
+
+        #resposta{
+            background-color: rgb(205, 205, 205);
+            width: 60%;
+            height: 70%;
+            border: 3px solid black;
+
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+
+            flex-direction: column;
+        }
+
+        #imgPokemon{
+            width: 30%;
+        }
+
+        @media (min-width: 320px) and (max-width: 600px){
+
+            .busca{
+            width: 97%;
+        }
+
+        #resposta{
+            width: 90%;
+            margin-top: 20px;
+        }
+
+        #imgPokemon{
+            width: 70%;
+        }
+
+        }
+
+    </style>
+</head>
+<body>
+    <div class="busca">
+    <input type="text" placeholder="Procure um pokemon..." id="buscarPeloNome">
+    <div class="confirmar">🔎</div>
+    </div>
+
+    <div class="conteinerBtns">
+    <button id="ant">Anterior</button>
+
+    <div class="numeracao">00</div>
+
+    <button id="prox">Próximo</button>
+    </div>
+
+    <div id="resposta">
+        <img id="imgPokemon">
+        <h2 id="nomePokemon"></h2>
+        <p id="idPokemon"></p>
+        <p id="tipoPokemon"></p>
+    </div>
+
+    <script>
+        const $inputPesquisa = document.getElementById('buscarPeloNome');
+        const $confirmarPesquisa = document.querySelector('.confirmar');
+
+        const $voltar = document.getElementById('ant');
+        const $numeracao = document.querySelector('.numeracao');
+        const $avancar = document.getElementById('prox');
+
+        let $imagem = document.getElementById('imgPokemon');
+        let $nome = document.getElementById('nomePokemon');
+        let $id = document.getElementById('idPokemon');
+        let $tipo = document.getElementById('tipoPokemon'); 
+
+        let pokemonAtual = 0;
+
+        $confirmarPesquisa.addEventListener('click', () => {
+
+            pesquisar();
+        })
+
+        $voltar.addEventListener('click', () => {
+            Number(pokemonAtual);
+            pokemonAtual--;
+
+            listarPokemons(pokemonAtual);
+        })
+
+        $avancar.addEventListener('click', () => {
+            Number(pokemonAtual);
+            pokemonAtual++;
+
+            listarPokemons(pokemonAtual);
+        })
+
+        function pesquisar(){
+
+            const nomeId = $inputPesquisa.value;
+
+            listarPokemons(nomeId);
+
+        }
+
+
+        async function listarPokemons(nomeId){
+
+            $inputPesquisa.value = 'carregando...';
+
+            const url = `https://pokeapi.co/api/v2/pokemon/${nomeId}`;
+
+            const resposta = await fetch(url);
+
+            if(!resposta.ok){
+
+                $inputPesquisa.value = 'Pokemon não encontrado!';
+
+                $imagem.src = '';
+                $nome.innerText = '';
+                $id.innerText = '';
+                pokemonAtual = '00';
+                $numeracao.innerText = '00'
+                $tipo.innerText = '';
+
+                return;
+            }
+
+            const dados = await resposta.json();
+
+            const pokemon = {
+
+                nome: dados.name,
+                id: dados.id,
+                imagem: dados.sprites.other['official-artwork'].front_default,
+                tipo: dados.types.map( t => t.type.name)
+            };
+
+            $imagem.src = pokemon.imagem;
+            $nome.innerText = pokemon.nome;
+            $id.innerText = '#' + pokemon.id;
+            pokemonAtual.innerText = pokemon.id;
+            $tipo.innerText = 'Tipo: ' + pokemon.tipo.join(", ") + '.';
+
+            $numeracao.innerText = String(pokemon.id).padStart(2,'0');
+            
+            console.log(pokemon);
+
+            $inputPesquisa.value = '';
+
+        }
+
+
+        $inputPesquisa.addEventListener('keyup', (e) => {
+
+            if(e.key === 'Enter'){
+
+                pesquisar();
+            }
+        })
+
+    </script>
+</body>
+</html>
